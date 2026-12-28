@@ -1,0 +1,12 @@
+# Local build/test artifacts
+docs/raw/
+docs/verify-*.png
+tools/__pycache__/
+*.pyc
+*.user
+*.suo
+.vs/
+
+# OS files
+Thumbs.db
+desktop.ini

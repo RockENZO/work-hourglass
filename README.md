@@ -17,6 +17,8 @@
 - 时间固定为 10:00–12:00、13:00–19:00，不需要你手动设置。
 - 原生 C# WinForms，单文件约 68 KB；不联网、不额外安装运行时、不开后台服务。
 
+下载最新版：[GitHub Releases](https://github.com/RockENZO/work-hourglass/releases/latest) · 版本记录：[CHANGELOG.md](CHANGELOG.md)
+
 ## 界面
 
 收起状态（左：工作中，金色圆环；右：午休中，蓝色圆环）：

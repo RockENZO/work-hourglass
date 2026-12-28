@@ -1,5 +1,7 @@
 # 今日工时 · 悬浮沙漏
 
+![CI](https://github.com/RockENZO/work-hourglass/actions/workflows/ci.yml/badge.svg)
+
 一个极轻量的 Windows 桌面小组件：按 **10:00–12:00、13:00–19:00 两段共 8 小时** 计算工作进度，午休 1 小时不计入工时。
 
 - 平时只显示右上角一个 **54 × 54 的小圆形进度沙漏**，不占地方。
@@ -211,11 +213,22 @@ work-hourglass/
 ├─ assets/app.ico             应用图标
 ├─ tools/                     图标生成、预览/截图等开发辅助脚本
 ├─ docs/                      界面截图
+├─ tests/                     自动化测试（工时/周/月/周末判断）
+├─ .github/workflows/         GitHub Actions CI 与 Release
+├─ CHANGELOG.md               版本记录
 ├─ install.ps1 / install.cmd
 ├─ uninstall.ps1 / uninstall.cmd
 ├─ build.ps1                  重新编译
 └─ README.md
 ```
+
+## 开发与测试
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\run-tests.ps1
+```
+
+测试会先编译 `dist\WorkHourglass.exe`，再用反射验证工时、周统计、月统计、周末判断、格式化和百分比计算。GitHub Actions 会在 push / PR 时自动运行同一套测试；推送 `v*` tag 会自动构建并创建 GitHub Release。
 
 ## 重新编译 / 修改时间
 

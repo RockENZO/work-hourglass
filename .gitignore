@@ -2,6 +2,7 @@
 docs/raw/
 docs/verify-*.png
 tools/__pycache__/
+tests/bin/
 *.pyc
 *.user
 *.suo

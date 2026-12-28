@@ -1,0 +1,43 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run tests and build
+        shell: pwsh
+        run: ./tests/run-tests.ps1
+
+      - name: Package release zip
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $stageRoot = Join-Path $env:RUNNER_TEMP 'work-hourglass-release'
+          $stage = Join-Path $stageRoot 'work-hourglass'
+          if (Test-Path $stageRoot) { Remove-Item $stageRoot -Recurse -Force }
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item -Path 'README.md','CHANGELOG.md','build.ps1','install.cmd','install.ps1','uninstall.cmd','uninstall.ps1' -Destination $stage
+          Copy-Item -Path 'assets','dist','docs','src','tools' -Destination $stage -Recurse
+          $zip = "work-hourglass-$tag.zip"
+          Compress-Archive -Path $stage -DestinationPath $zip -CompressionLevel Optimal
+          Write-Host "Created $zip"
+
+      - name: Create GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $zip = "work-hourglass-$tag.zip"
+          gh release create $tag $zip --title "WorkHourglass $tag" --generate-notes

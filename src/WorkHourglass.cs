@@ -30,9 +30,89 @@ namespace WorkHourglass
             }
         }
 
+        // Official Chinese public holiday schedules.
+        // 2026: https://www.gov.cn/gongbao/2025/issue_12406/202511/content_7048922.html
+        // 2027: https://www.gov.cn/zhengce/content/202611/content_7085101.htm
+        // Update these tables when the State Council publishes the next year's schedule.
+        private static readonly HashSet<DateTime> Holidays = BuildHolidays();
+        private static readonly HashSet<DateTime> MakeupWorkdays = BuildMakeupWorkdays();
+
         public static bool IsWeekend(DateTime value)
         {
             return value.DayOfWeek == DayOfWeek.Saturday || value.DayOfWeek == DayOfWeek.Sunday;
+        }
+
+        public static bool IsHoliday(DateTime value)
+        {
+            return Holidays.Contains(value.Date);
+        }
+
+        public static bool IsMakeupWorkday(DateTime value)
+        {
+            return MakeupWorkdays.Contains(value.Date);
+        }
+
+        public static bool IsWorkday(DateTime value)
+        {
+            DateTime date = value.Date;
+            if (MakeupWorkdays.Contains(date))
+            {
+                return true;
+            }
+            if (Holidays.Contains(date))
+            {
+                return false;
+            }
+            return !IsWeekend(date);
+        }
+
+        private static HashSet<DateTime> BuildHolidays()
+        {
+            HashSet<DateTime> set = new HashSet<DateTime>();
+            // 2026
+            AddDays(set, 2026, 1, 1, 3);
+            AddDays(set, 2026, 2, 15, 23);
+            AddDays(set, 2026, 4, 4, 6);
+            AddDays(set, 2026, 5, 1, 5);
+            AddDays(set, 2026, 6, 19, 21);
+            AddDays(set, 2026, 9, 25, 27);
+            AddDays(set, 2026, 10, 1, 7);
+            // 2027
+            AddDays(set, 2027, 1, 1, 3);
+            AddDays(set, 2027, 2, 5, 13);
+            AddDays(set, 2027, 4, 3, 5);
+            AddDays(set, 2027, 5, 1, 5);
+            AddDays(set, 2027, 6, 9, 9);
+            AddDays(set, 2027, 9, 15, 15);
+            AddDays(set, 2027, 10, 1, 7);
+            return set;
+        }
+
+        private static HashSet<DateTime> BuildMakeupWorkdays()
+        {
+            HashSet<DateTime> set = new HashSet<DateTime>();
+            // 2026
+            AddDays(set, 2026, 1, 4, 4);
+            AddDays(set, 2026, 2, 14, 14);
+            AddDays(set, 2026, 2, 28, 28);
+            AddDays(set, 2026, 5, 9, 9);
+            AddDays(set, 2026, 9, 20, 20);
+            AddDays(set, 2026, 10, 10, 10);
+            // 2027
+            AddDays(set, 2027, 1, 31, 31);
+            AddDays(set, 2027, 2, 14, 14);
+            AddDays(set, 2027, 5, 8, 8);
+            AddDays(set, 2027, 9, 26, 26);
+            AddDays(set, 2027, 10, 9, 9);
+            return set;
+        }
+
+        private static void AddDays(HashSet<DateTime> set, int year, int month, int firstDay, int lastDay)
+        {
+            for (int day = firstDay; day <= lastDay; day++)
+            {
+                set.Add(new DateTime(year, month, day));
+            }
         }
     }
 
@@ -86,7 +166,7 @@ namespace WorkHourglass
                         "用法：\n" +
                         "  WorkHourglass.exe                  按每日计划显示\n" +
                         "  WorkHourglass.exe --preview 16:07  预览任意时刻的状态\n\n" +
-                        "正式运行时间：9:30 显示，19:30 自动退出。",
+                        "正式运行：工作日 9:30 显示，19:30 自动退出；周末和法定节假日隐藏，调休补班日正常显示。",
                         "今日工时",
                         MessageBoxButtons.OK,
                         MessageBoxIcon.Information);
@@ -114,7 +194,7 @@ namespace WorkHourglass
                 }
 
                 DateTime now = DateTime.Now;
-                if (Schedule.IsWeekend(now) ||
+                if (!Schedule.IsWorkday(now.Date) ||
                     now.TimeOfDay < Schedule.ShowStart ||
                     now.TimeOfDay >= Schedule.AutoClose)
                 {
@@ -1330,9 +1410,13 @@ namespace WorkHourglass
             int offset = ((int)now.DayOfWeek + 6) % 7;
             DateTime monday = now.Date.AddDays(-offset);
             double total = 0.0;
-            for (int i = 0; i < 5; i++)
+            for (int i = 0; i < 7; i++)
             {
                 DateTime day = monday.AddDays(i);
+                if (!Schedule.IsWorkday(day))
+                {
+                    continue;
+                }
                 if (day < now.Date)
                 {
                     total += Schedule.TotalWorkSeconds;
@@ -1343,6 +1427,21 @@ namespace WorkHourglass
                 }
             }
             return total;
+        }
+
+        private static double WeeklyTotalWorkSeconds(DateTime now)
+        {
+            int offset = ((int)now.DayOfWeek + 6) % 7;
+            DateTime monday = now.Date.AddDays(-offset);
+            int workdays = 0;
+            for (int i = 0; i < 7; i++)
+            {
+                if (Schedule.IsWorkday(monday.AddDays(i)))
+                {
+                    workdays++;
+                }
+            }
+            return workdays * Schedule.TotalWorkSeconds;
         }
 
         private static string FormatHours(double seconds)
@@ -1363,14 +1462,13 @@ namespace WorkHourglass
             return percent.ToString(CultureInfo.InvariantCulture) + "%";
         }
 
-        private static int WeekdaysInMonth(DateTime now)
+        private static int WorkdaysInMonth(DateTime now)
         {
             int days = DateTime.DaysInMonth(now.Year, now.Month);
             int count = 0;
             for (int day = 1; day <= days; day++)
             {
-                DayOfWeek weekday = new DateTime(now.Year, now.Month, day).DayOfWeek;
-                if (weekday != DayOfWeek.Saturday && weekday != DayOfWeek.Sunday)
+                if (Schedule.IsWorkday(new DateTime(now.Year, now.Month, day)))
                 {
                     count++;
                 }
@@ -1385,7 +1483,7 @@ namespace WorkHourglass
             for (int day = 1; day <= days; day++)
             {
                 DateTime date = new DateTime(now.Year, now.Month, day);
-                if (date.DayOfWeek == DayOfWeek.Saturday || date.DayOfWeek == DayOfWeek.Sunday)
+                if (!Schedule.IsWorkday(date))
                 {
                     continue;
                 }
@@ -1492,12 +1590,12 @@ namespace WorkHourglass
                 state.PillDot = PillIdleDot;
             }
 
-            double weeklyTotal = 5.0 * Schedule.TotalWorkSeconds;
+            double weeklyTotal = WeeklyTotalWorkSeconds(now);
             double weekly = WeeklyWorkSeconds(now);
             state.WeeklyText = "本周 " + FormatHours(weekly) + " / " + FormatHours(weeklyTotal) + " 小时";
             state.WeeklyPercent = WeeklyPercentText(weekly, weeklyTotal);
 
-            double monthlyTotal = WeekdaysInMonth(now) * Schedule.TotalWorkSeconds;
+            double monthlyTotal = WorkdaysInMonth(now) * Schedule.TotalWorkSeconds;
             double monthly = MonthlyWorkSeconds(now);
             state.MonthlyText = "本月 " + FormatHours(monthly) + " / " + FormatHours(monthlyTotal) + " 小时";
             state.MonthlyPercent = WeeklyPercentText(monthly, monthlyTotal);

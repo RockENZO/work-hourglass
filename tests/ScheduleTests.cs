@@ -24,10 +24,11 @@ internal static class Program
 
             TestTotalWork();
             TestWeekend();
+            TestHolidaysAndMakeup();
             TestElapsed();
             TestWeekly();
             TestMonthly();
-            TestWeekdayCount();
+            TestWorkdayCount();
             TestFormatHours();
             TestPercent();
 
@@ -63,6 +64,29 @@ internal static class Program
         Check("Monday is weekday", !(bool)InvokeSchedule("IsWeekend", new DateTime(2026, 12, 28)));
     }
 
+    private static void TestHolidaysAndMakeup()
+    {
+        Check("2026-01-01 holiday", (bool)InvokeSchedule("IsHoliday", new DateTime(2026, 1, 1)));
+        Check("2026-01-02 holiday", (bool)InvokeSchedule("IsHoliday", new DateTime(2026, 1, 2)));
+        Check("2026-01-01 not workday", !(bool)InvokeSchedule("IsWorkday", new DateTime(2026, 1, 1)));
+        Check("2026-01-04 Sunday makeup", (bool)InvokeSchedule("IsMakeupWorkday", new DateTime(2026, 1, 4)));
+        Check("2026-01-04 workday", (bool)InvokeSchedule("IsWorkday", new DateTime(2026, 1, 4)));
+        Check("2026-02-14 Saturday makeup", (bool)InvokeSchedule("IsWorkday", new DateTime(2026, 2, 14)));
+        Check("2026-02-15 holiday", !(bool)InvokeSchedule("IsWorkday", new DateTime(2026, 2, 15)));
+        Check("2026-05-09 Saturday makeup", (bool)InvokeSchedule("IsWorkday", new DateTime(2026, 5, 9)));
+        Check("2026-10-10 Saturday makeup", (bool)InvokeSchedule("IsWorkday", new DateTime(2026, 10, 10)));
+
+        Check("2027-01-01 holiday", !(bool)InvokeSchedule("IsWorkday", new DateTime(2027, 1, 1)));
+        Check("2027-01-31 Sunday makeup", (bool)InvokeSchedule("IsWorkday", new DateTime(2027, 1, 31)));
+        Check("2027-02-05 holiday", !(bool)InvokeSchedule("IsWorkday", new DateTime(2027, 2, 5)));
+        Check("2027-02-13 holiday", !(bool)InvokeSchedule("IsWorkday", new DateTime(2027, 2, 13)));
+        Check("2027-02-14 Sunday makeup", (bool)InvokeSchedule("IsWorkday", new DateTime(2027, 2, 14)));
+        Check("2027-02-15 workday", (bool)InvokeSchedule("IsWorkday", new DateTime(2027, 2, 15)));
+        Check("2027-05-08 Saturday makeup", (bool)InvokeSchedule("IsWorkday", new DateTime(2027, 5, 8)));
+        Check("2027-09-26 Sunday makeup", (bool)InvokeSchedule("IsWorkday", new DateTime(2027, 9, 26)));
+        Check("2027-10-09 Saturday makeup", (bool)InvokeSchedule("IsWorkday", new DateTime(2027, 10, 9)));
+    }
+
     private static void TestElapsed()
     {
         Near("09:00 before work", Elapsed(new DateTime(2026, 12, 24, 9, 0, 0)), 0.0);
@@ -84,6 +108,13 @@ internal static class Program
         Near("Sunday weekly", Weekly(new DateTime(2026, 12, 27, 12, 0, 0)), 40.0 * 3600.0);
         Near("Monday 10:30 weekly", Weekly(new DateTime(2026, 12, 28, 10, 30, 0)), 1800.0);
         Near("Monday 10:00 weekly", Weekly(new DateTime(2026, 12, 28, 10, 0, 0)), 0.0);
+        Near("New Year week total", WeeklyTotal(new DateTime(2026, 12, 29, 10, 30, 0)), 32.0 * 3600.0);
+        Near("New Year week elapsed", Weekly(new DateTime(2026, 12, 29, 10, 30, 0)), 8.5 * 3600.0);
+        Near("Spring makeup week total", WeeklyTotal(new DateTime(2027, 1, 26, 10, 30, 0)), 48.0 * 3600.0);
+        Near("Spring makeup week elapsed", Weekly(new DateTime(2027, 1, 26, 10, 30, 0)), 8.5 * 3600.0);
+        Near("Spring Festival week total", WeeklyTotal(new DateTime(2027, 2, 9, 10, 0, 0)), 8.0 * 3600.0);
+        Near("Spring Festival holiday day", Weekly(new DateTime(2027, 2, 9, 10, 0, 0)), 0.0);
+        Near("Spring makeup Sunday elapsed", Weekly(new DateTime(2027, 2, 14, 19, 0, 0)), 8.0 * 3600.0);
     }
 
     private static void TestMonthly()
@@ -94,13 +125,19 @@ internal static class Program
         Near("Monday 10:30 monthly", Monthly(new DateTime(2026, 12, 28, 10, 30, 0)), 152.5 * 3600.0);
         Near("Month end 19:00 monthly", Monthly(new DateTime(2026, 12, 31, 19, 0, 0)), 184.0 * 3600.0);
         Near("January 1 monthly", Monthly(new DateTime(2026, 1, 1, 10, 0, 0)), 0.0);
+        Near("2027 Spring Festival holiday monthly", Monthly(new DateTime(2027, 2, 9, 10, 0, 0)), 32.0 * 3600.0);
+        Near("2027 Spring makeup Sunday 10:00 monthly", Monthly(new DateTime(2027, 2, 14, 10, 0, 0)), 32.0 * 3600.0);
+        Near("2027 Spring makeup Sunday 19:00 monthly", Monthly(new DateTime(2027, 2, 14, 19, 0, 0)), 40.0 * 3600.0);
+        Near("2027 month end monthly", Monthly(new DateTime(2027, 1, 31, 19, 0, 0)), 168.0 * 3600.0);
     }
 
-    private static void TestWeekdayCount()
+    private static void TestWorkdayCount()
     {
-        Check("December 2026 weekdays", Weekdays(new DateTime(2026, 12, 24)) == 23);
-        Check("January 2026 weekdays", Weekdays(new DateTime(2026, 1, 1)) == 22);
-        Check("February 2026 weekdays", Weekdays(new DateTime(2026, 2, 1)) == 20);
+        Check("December 2026 workdays", Workdays(new DateTime(2026, 12, 24)) == 23);
+        Check("January 2026 workdays", Workdays(new DateTime(2026, 1, 1)) == 21);
+        Check("February 2026 workdays", Workdays(new DateTime(2026, 2, 1)) == 16);
+        Check("January 2027 workdays", Workdays(new DateTime(2027, 1, 1)) == 21);
+        Check("February 2027 workdays", Workdays(new DateTime(2027, 2, 1)) == 15);
     }
 
     private static void TestFormatHours()
@@ -150,14 +187,19 @@ internal static class Program
         return (double)InvokeForm("WeeklyWorkSeconds", time);
     }
 
+    private static double WeeklyTotal(DateTime time)
+    {
+        return (double)InvokeForm("WeeklyTotalWorkSeconds", time);
+    }
+
     private static double Monthly(DateTime time)
     {
         return (double)InvokeForm("MonthlyWorkSeconds", time);
     }
 
-    private static int Weekdays(DateTime time)
+    private static int Workdays(DateTime time)
     {
-        return (int)InvokeForm("WeekdaysInMonth", time);
+        return (int)InvokeForm("WorkdaysInMonth", time);
     }
 
     private static string Format(double seconds)

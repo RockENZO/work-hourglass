@@ -31,7 +31,7 @@ $shortcut.Save()
 
 $taskName = 'WorkHourglass'
 $action = New-ScheduledTaskAction -Execute $targetExe
-$dailyTrigger = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Monday,Tuesday,Wednesday,Thursday,Friday -At '09:30'
+$dailyTrigger = New-ScheduledTaskTrigger -Daily -At '09:30'
 $logonTrigger = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
 $triggers = @($dailyTrigger, $logonTrigger)
 $settings = New-ScheduledTaskSettingsSet `
@@ -52,7 +52,7 @@ Register-ScheduledTask `
     -Trigger $triggers `
     -Settings $settings `
     -Principal $principal `
-    -Description '工作日 9:30 及登录时启动今日工时沙漏；程序在 19:30 自动退出，周末或不在显示时段时静默退出。' `
+    -Description '每天 9:30 及登录时启动今日工时沙漏；程序在非工作日（周末、法定节假日）和 19:30 后静默退出，调休补班日正常显示。' `
     -Force | Out-Null
 
 $task = Get-ScheduledTask -TaskName $taskName -TaskPath '\'
@@ -60,7 +60,7 @@ $info = Get-ScheduledTaskInfo -TaskName $taskName -TaskPath '\'
 
 Write-Host "已安装：$targetExe"
 Write-Host "计划任务：$taskName（状态：$($task.State)）"
-Write-Host "工作日 09:30 启动，登录时也会检查启动；周末自动隐藏，程序在 19:30 自动退出。"
+Write-Host "每天 09:30 启动，登录时也会检查启动；周末和法定节假日自动隐藏，调休补班日正常显示，程序在 19:30 自动退出。"
 Write-Host "下次运行：$($info.NextRunTime)"
 Write-Host "开始菜单快捷方式：$shortcutPath"
 
